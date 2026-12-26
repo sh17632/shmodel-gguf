@@ -2,7 +2,7 @@
 
 > **测试用二创，随时可删。** 本仓库是非官方、非商业的研究/测试发布；维护者保留随时删除仓库、Release 或资源文件的权利。
 
-仅发布量化后的 GGUF 权重、许可证与校验信息。**不包含训练数据、原始聊天日志、角色原始卡，也不包含 Neuro 权重。**
+仅发布量化后的 GGUF 权重、渲染后的 system prompt、许可证与校验信息。**不包含训练数据、原始聊天日志、原始角色卡，也不包含 Neuro 权重。**
 
 ## 模型
 
@@ -19,6 +19,25 @@
 - 三者均未上传 Neuro 版本。
 - 量化类型均为 **Q4_K_M**。
 
+## 必须配套 system prompt
+
+**GGUF 文件里没有人设。** 本地原测试由 `chat_server.py` 读取 `character.json`、渲染完整 system prompt 后注入；如果只加载 GGUF、不传 system，模型会明显偏离本地测试效果。
+
+请把对应文件作为 `system` 消息传给模型，或在 llama.cpp WebUI 的 system prompt 栏中粘贴：
+
+| 模型 | system prompt 文件 |
+|---|---|
+| A1.0.1 | `A1.0.1.system.txt` |
+| A1.0.1-Furina | `A1.0.1-Furina.system.txt` |
+| 大肥鱼 v2-60 | `Dafeiyu-v2-60.system.txt` |
+
+说明：
+
+- 这些是渲染后的 prompt，不是原始角色卡；
+- 大肥鱼 v2-60 的人设 prompt 约 2407 tokens，启动上下文不能小于它，建议 `-c 8192`；
+- A1.0.1-Furina 也建议使用 `-c 8192`，避免长提示被截断；
+- 原始本地测试是 BF16 基座 + LoRA；这里是 Q4_K_M 合并模型，3B 模型对量化差异会更敏感。
+
 ## 下载
 
 资源放在 GitHub Release：**v1.0.0-test**。
@@ -30,25 +49,35 @@
 | `A1.0.1-Furina-Q4_K_M-00001-of-00002.gguf` | Furina 分卷 1 |
 | `A1.0.1-Furina-Q4_K_M-00002-of-00002.gguf` | Furina 分卷 2 |
 | `Dafeiyu-v2-60-Q4_K_M.gguf` | 大肥鱼 v2-60，单文件 |
+| `A1.0.1.system.txt` | A1.0.1 system prompt |
+| `A1.0.1-Furina.system.txt` | Furina system prompt |
+| `Dafeiyu-v2-60.system.txt` | 大肥鱼 v2-60 system prompt |
 | `SHA256SUMS.txt` | 资源 SHA256 校验 |
 | `NOTICE.md` | Qwen 归属与修改说明 |
 
 分卷模型请把两个分卷放在同一目录，然后让 llama.cpp 加载第一个分卷。不要只下载分卷 1。
 
+A1.0.1 示例：
+
 ```bash
 llama-server \
   -m A1.0.1-Q4_K_M-00001-of-00002.gguf \
   --host 127.0.0.1 --port 8081 \
-  -c 2048 -ngl 0 --reasoning off
+  -c 8192 -ngl 0 --reasoning off \
+  --temp 0.8 --top-p 0.95 --top-k 50 --repeat-penalty 1.08 -n 96
 ```
 
-大肥鱼 v2-60 可直接加载：
+大肥鱼 v2-60 示例：
 
 ```bash
-llama-server -m Dafeiyu-v2-60-Q4_K_M.gguf --host 127.0.0.1 --port 8083 -c 2048 -ngl 0
+llama-server \
+  -m Dafeiyu-v2-60-Q4_K_M.gguf \
+  --host 127.0.0.1 --port 8083 \
+  -c 8192 -ngl 0 \
+  --temp 0.8 --top-p 0.95 --top-k 50 --repeat-penalty 1.08 -n 96
 ```
 
-A1.0.1 与 Furina 建议关闭 thinking：
+调用时把对应 system prompt 作为 system 消息传入。A1.0.1 与 Furina 还需要关闭 thinking：
 
 ```text
 --reasoning off
